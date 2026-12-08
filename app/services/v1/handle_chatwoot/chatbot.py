@@ -811,6 +811,31 @@ def is_web_widget_channel(payload: dict[str, Any] | None) -> bool:
     return False
 
 
+
+def is_email_channel(payload: dict[str, Any] | None) -> bool:
+    """Inbox email (Channel::Email)."""
+    if not isinstance(payload, dict):
+        return False
+
+    def _match(raw: Any) -> bool:
+        return isinstance(raw, str) and raw.strip().lower() in ("channel::email", "email")
+
+    for key in ("channel", "channel_type"):
+        if _match(payload.get(key)):
+            return True
+    inbox = payload.get("inbox")
+    if isinstance(inbox, dict):
+        if _match(inbox.get("channel_type")) or _match(inbox.get("channel")):
+            return True
+    meta = payload.get("meta")
+    if isinstance(meta, dict) and _match(meta.get("channel")):
+        return True
+    conv = payload.get("conversation")
+    if isinstance(conv, dict) and conv is not payload:
+        return is_email_channel(conv)
+    return False
+
+
 async def set_conversation_kg_persona_attrs(
     account_id: int,
     conversation_id: int,
@@ -1306,6 +1331,10 @@ async def maybe_auto_assign_ai_bot(
 ) -> tuple[bool, str]:
     """Conversation mới: chatbot_enabled + default_responder=bot + có KG → assign bot."""
     from app.services.v1.handle_tenant_kg_agent import tenant_has_active_kg_agent
+
+    # Hộp thư email nhận cả thư tự động (xác nhận đăng ký, thông báo); bot chỉ vào khi nhân viên chủ động gán
+    if is_email_channel(conversation_payload):
+        return False, "email_no_auto_bot"
 
     tenant = await db.get(Tenant, tenant_id)
     if not tenant:
