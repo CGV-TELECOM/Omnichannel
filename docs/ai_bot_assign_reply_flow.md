@@ -16,6 +16,7 @@ Tài liệu cho **Frontend** và **dev** sau này. Mô tả luồng bot tư vấ
 | Bấm “Giao lại cho bot” (handback) | AI Bot | Có (tin sau đó) |
 | `chatbot_enabled=false` | Không auto-as bot | Không |
 | `default_responder=agent` | Không auto-as bot | Không (trừ khi đã as AI Bot thủ công) |
+| Inbox email (`Channel::Email`) hoặc Zalo cá nhân | Không auto-as bot | Không (trừ khi đã as AI Bot thủ công) |
 | Unassigned | — | **Không** |
 
 Label `bot-active` / `bot-disabled` và `custom_attributes.is_bot_active` chỉ **phụ trợ UI** — **không** được phép thắng khi assignee đã là người.
