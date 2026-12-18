@@ -1,0 +1,65 @@
+name: Backup source code
+
+# Sao luu toan bo source code (tat ca nhanh, tag, lich su commit) moi ngay
+# Ban sao luu duoc luu thanh Artifact, giu 90 ngay.
+
+on:
+  schedule:
+    - cron: "0 19 * * *"   # 02:00 sang moi ngay (gio Viet Nam, UTC+7)
+  workflow_dispatch:        # Cho phep chay sao luu thu cong
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lay toan bo source code (tat ca nhanh va lich su)
+        run: |
+          git clone --mirror "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" repo.git
+
+      - name: Tao ban sao luu
+        id: pack
+        run: |
+          set -e
+          STAMP=$(TZ=Asia/Ho_Chi_Minh date +%Y%m%d_%H%M%S)
+          NAME="Omnichannel_backup_${STAMP}"
+          mkdir -p out
+          git -C repo.git bundle create "../out/${NAME}.bundle" --all
+          tar -czf "out/${NAME}.tar.gz" repo.git
+          git -C repo.git bundle verify "../out/${NAME}.bundle"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Ghi log sao luu
+        run: |
+          set -e
+          LOG="out/backup_log.txt"
+          {
+            echo "===== NHAT KY SAO LUU SOURCE CODE ====="
+            echo "Repository : ${{ github.repository }}"
+            echo "Thoi gian  : $(TZ=Asia/Ho_Chi_Minh date '+%d/%m/%Y %H:%M:%S') (UTC+7)"
+            echo "Kich hoat  : ${{ github.event_name }} boi ${{ github.actor }}"
+            echo "Ma lan chay: ${{ github.run_id }}"
+            echo ""
+            echo "--- Danh sach nhanh duoc sao luu ---"
+            git -C repo.git for-each-ref --format='%(refname:short)  %(objectname:short)  %(committerdate:iso)' refs/heads
+            echo ""
+            echo "--- Tong so commit ---"
+            git -C repo.git rev-list --all --count
+            echo ""
+            echo "--- File sao luu ---"
+            ls -lh out | grep -v backup_log
+            echo ""
+            echo "--- SHA256 ---"
+            (cd out && sha256sum *.bundle *.tar.gz)
+            echo ""
+            echo "Ket qua    : THANH CONG"
+          } | tee "$LOG"
+
+      - name: Luu ban sao luu (giu 90 ngay)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: out/
+          retention-days: 90
